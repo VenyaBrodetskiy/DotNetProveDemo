@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "dotnetprove": {
+      "version": "0.1.8",
+      "commands": [ "dotnet-prove" ]
+    }
+  }
+}
