@@ -20,7 +20,7 @@ dotnet build
 dotnet prove Proofs/bin/Debug/net10.0/Proofs.dll
 ```
 
-**Expect four checks to pass and three to fail.** The last command exits with code 1 because the demo includes the bugs alongside the fixes. The build itself should succeed.
+**Expect five checks to pass and three to fail.** The last command exits with code 1 because the demo includes the bugs alongside the fixes. The build itself should succeed.
 
 [App](App) contains the access checks. [Proofs](Proofs) references App and keeps the rules in a separate project. DotNetProve reads the compiled code for each method marked with [`[Prove]`](Proofs/ProveAttribute.cs) and asks Z3 whether any input can make it return `false`. The exact values in a counterexample may vary.
 
@@ -30,6 +30,8 @@ dotnet prove Proofs/bin/Debug/net10.0/Proofs.dll
 
 - `AdminShortcutIsolation` fails. An admin gets in before we compare tenant IDs.
 - `TenantIsolation` passes. Owners and admins both go through the tenant check.
+- `OwnerAccess` passes. Owners can open their own documents within their tenant, even without admin rights.
+- `AdminAccess` passes. Admins can open documents within their tenant, even if someone else owns them.
 
 ## What happens when we add ReadAll?
 
@@ -48,9 +50,8 @@ Both checks call the same `CheckIsolation` method. It builds a user and a docume
 
 - `DenyAllIsolation` passes. Nobody can open another tenant's document.
 - `DenyAllOwnerAccess` fails. Even the owner can't open their own document.
-- `OwnerAccess` passes with the fixed four-argument `CanAccess` method.
 
-A proof covers the rule you wrote within [what DotNetProve can model](https://github.com/OnurGumus/DotNetProve#how-it-works). We needed a second rule to say who should get in.
+A proof covers the rule you wrote within [what DotNetProve can model](https://github.com/OnurGumus/DotNetProve#how-it-works). That's why [AccessProofs.cs](Proofs/AccessProofs.cs) also checks who should get in.
 
 ## Optional demo with Microsoft Code Contracts
 
@@ -65,3 +66,7 @@ dotnet prove proof/AccessDemo.dll
 `CONTRACTS_FULL` keeps the contract calls in the DLL so DotNetProve can read them. **Use this build for verification only.** The separate `Proofs` project above doesn't need this flag.
 
 This run has two checks of its own. `CanAccess` fails for an admin in another tenant and `CanAccessFixed` passes. Exit code 1 is expected here too.
+
+## Optional loop demo
+
+How many values in an array are above a given limit? [LoopDemo](LoopDemo) shows what it took to prove the exact count and how to break the proof by changing `>` to `>=`. This is a separate Release build. It doesn't affect the eight access checks above.

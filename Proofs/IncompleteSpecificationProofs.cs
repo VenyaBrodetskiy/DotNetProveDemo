@@ -13,8 +13,4 @@ public static class IncompleteSpecificationProofs
     [Prove]
     public static bool DenyAllOwnerAccess(int tenant, bool isAdmin)
         => DenyAll(tenant, tenant, isAdmin, isOwner: true);
-
-    [Prove]
-    public static bool OwnerAccess(int tenant, bool isAdmin)
-        => Access.CanAccess(tenant, tenant, isAdmin, isOwner: true);
 }

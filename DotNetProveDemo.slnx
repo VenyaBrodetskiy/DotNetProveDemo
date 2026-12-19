@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="AccessDemo/AccessDemo.csproj" />
   <Project Path="App/App.csproj" />
+  <Project Path="LoopDemo/LoopDemo.csproj" />
   <Project Path="Proofs/Proofs.csproj" />
 </Solution>
