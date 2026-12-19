@@ -2,9 +2,13 @@
 
 Can you prove that nobody can open a document in another tenant? Yes. Just deny everyone access.
 
-These three C# examples use [DotNetProve](https://github.com/OnurGumus/DotNetProve) to show what that proof buys you and which bug it misses. Each example includes both the broken and the corrected code.
+These C# examples use [DotNetProve](https://github.com/OnurGumus/DotNetProve) to check one rule as the access policy grows. If we grant access, the user and the document must belong to the same tenant.
 
-## Run all three examples
+```csharp
+return !allowed || user.TenantId == doc.TenantId;
+```
+
+## Run the examples
 
 You'll need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The [tool manifest](.config/dotnet-tools.json) pins DotNetProve 0.1.8 locally.
 
@@ -13,34 +17,51 @@ git clone https://github.com/VenyaBrodetskiy/DotNetProveDemo.git
 cd DotNetProveDemo
 dotnet tool restore
 dotnet build
-dotnet prove bin/Debug/net10.0/DotNetProveDemo.dll
+dotnet prove Proofs/bin/Debug/net10.0/Proofs.dll
 ```
 
-**Expect four proofs and three failures.** The last command exits with code 1 because the three bugs are intentional. The build itself should succeed.
+**Expect four checks to pass and three to fail.** The last command exits with code 1 because the demo includes the bugs alongside the fixes. The build itself should succeed.
 
-DotNetProve looks for methods marked with [`[Prove]`](ProveAttribute.cs). It reads the compiled code and asks Z3 whether any allowed input makes a check return `false`. A proof applies within the [supported model](https://github.com/OnurGumus/DotNetProve#how-it-works). A skip or timeout leaves the question open.
+[App](App) contains the access checks. [Proofs](Proofs) references App and keeps the rules in a separate project. DotNetProve reads the compiled code for each method marked with [`[Prove]`](Proofs/ProveAttribute.cs) and asks Z3 whether any input can make it return `false`. The exact values in a counterexample may vary.
 
-## 1. [Does adding one always give a larger number?](Examples/01-IntegerOverflow.cs)
+## Can an admin open another customer's document?
 
-- `NextIncreases` fails at `int.MaxValue`. In unchecked arithmetic, adding one wraps to `int.MinValue`.
-- `NextLongIncreases` passes for every `int`. The cast happens **before** the addition.
+[Access.cs](App/Access.cs) · [AccessProofs.cs](Proofs/AccessProofs.cs)
 
-Try changing `(long)n + 1` to `(long)(n + 1)`. Rebuild, then run just that check.
+- `AdminShortcutIsolation` fails. An admin gets in before we compare tenant IDs.
+- `TenantIsolation` passes. Owners and admins both go through the tenant check.
+
+## What happens when we add ReadAll?
+
+[Document access](App/Documents/Access.cs) · [Roles and permissions](App/Documents/Models.cs) · [DocumentAccessProofs.cs](Proofs/DocumentAccessProofs.cs)
+
+An auditor needs to read documents across departments within one company. Both versions check for suspended users, archived documents, invalid tenant IDs and confidential documents. The only difference is where we check `ReadAll`.
+
+- `ReadAllShortcutIsolation` fails. A user with `ReadAll` can open a document in another tenant.
+- `DocumentTenantIsolation` passes. We compare tenant IDs before checking `ReadAll`.
+
+Both checks call the same `CheckIsolation` method. It builds a user and a document from the inputs and checks the original rule. It never mentions `ReadAll`.
+
+## What if we deny everyone access?
+
+[IncompleteSpecification.cs](App/IncompleteSpecification.cs) · [IncompleteSpecificationProofs.cs](Proofs/IncompleteSpecificationProofs.cs)
+
+- `DenyAllIsolation` passes. Nobody can open another tenant's document.
+- `DenyAllOwnerAccess` fails. Even the owner can't open their own document.
+- `OwnerAccess` passes with the fixed four-argument `CanAccess` method.
+
+A proof covers the rule you wrote within [what DotNetProve can model](https://github.com/OnurGumus/DotNetProve#how-it-works). We needed a second rule to say who should get in.
+
+## Optional demo with Microsoft Code Contracts
+
+[AccessDemo/Access.cs](AccessDemo/Access.cs) puts the same isolation rule directly inside the two versions of the admin example using `Contract.Ensures`. Run these commands from the repository root after restoring the tool.
 
 ```sh
-dotnet build
-dotnet prove bin/Debug/net10.0/DotNetProveDemo.dll --only NextLongIncreases
+cd AccessDemo
+dotnet build -p:DefineConstants=CONTRACTS_FULL -o proof
+dotnet prove proof/AccessDemo.dll
 ```
 
-## 2. [Can admins cross tenant boundaries?](Examples/02-TenantIsolation.cs)
+`CONTRACTS_FULL` keeps the contract calls in the DLL so DotNetProve can read them. **Use this build for verification only.** The separate `Proofs` project above doesn't need this flag.
 
-- `TenantIsolation` passes. If the method grants access, the user and document belong to the same tenant.
-- `AdminShortcutIsolation` fails. An admin can open another tenant's document. The solver may pick different IDs on your machine.
-
-## 3. [What if we deny everyone access?](Examples/03-IncompleteSpecification.cs)
-
-- `DenyAllIsolation` passes. No user can open another tenant's document.
-- `DenyAllOwnerAccess` fails. Even the owner can't open their own document.
-- `OwnerAccess` passes with the original implementation from example 2.
-
-The first rule only says when to deny access. The second tells us who should get in. What would you add to check that an admin can open a colleague's document in the same tenant?
+This run has two checks of its own. `CanAccess` fails for an admin in another tenant and `CanAccessFixed` passes. Exit code 1 is expected here too.

@@ -1,5 +1,6 @@
 bin/
 obj/
+proof/
 .vs/
 .idea/
 *.user
