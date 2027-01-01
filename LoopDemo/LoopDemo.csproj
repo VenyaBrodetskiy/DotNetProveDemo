@@ -4,6 +4,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Proofs/ProveAttribute.cs" Link="ProveAttribute.cs" />
+    <PackageReference Include="DotNetProve.Annotations" Version="0.1.33" PrivateAssets="all" />
   </ItemGroup>
 </Project>
