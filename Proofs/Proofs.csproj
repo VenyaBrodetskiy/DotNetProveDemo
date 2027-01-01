@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="DotNetProve.Annotations" Version="0.1.33" PrivateAssets="all" />
     <ProjectReference Include="../App/App.csproj" />
   </ItemGroup>
 </Project>
